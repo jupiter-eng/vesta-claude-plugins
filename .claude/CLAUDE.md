@@ -13,6 +13,7 @@ A Claude Code plugin marketplace. Each plugin lives in `plugins/<name>/`; the ca
 
 | Purpose | Command |
 |---|---|
+| First-time setup, once per clone | `git config core.hooksPath .githooks` |
 | **Every check before committing** | `.claude/scripts/verify.sh` |
 | Tests of the hooks below | `.claude/scripts/test-hooks.sh` |
 
@@ -33,9 +34,10 @@ A Claude Code plugin marketplace. Each plugin lives in `plugins/<name>/`; the ca
 
 ## Hooks that run automatically
 
-They load only when Claude Code is started inside this repository, and act on the session's current checkout.
+Claude Code loads its hooks only when it is started inside this repository; they act on the session's current checkout.
 - At session start, the lesson index and a rules-review reminder are printed.
-- These Bash commands are blocked (`.claude/hooks/guard-bash.sh`): reading credential files; force pushes; pushes that land on `main`; skipping git hooks (`--no-verify`). Without `jq`, every git push and commit is blocked.
+- These Bash commands are blocked (`.claude/hooks/guard-bash.sh`): reading credential files; force pushes; pushes that land on `main`; skipping git hooks (`--no-verify`, `SKIP_*`, `core.hooksPath`); any push while the pre-push hook is not enabled. Without `jq`, every git push and commit is blocked.
+- **`git push` runs `.githooks/pre-push`**, which is `.claude/scripts/verify.sh`, for people and for Claude. It needs the first-time setup above. People can skip it (`SKIP_LINT=1`, `SKIP_HOOKS=1`, `--no-verify`); Claude never does.
 - The hooks and the permission rules in `.claude/settings.json` guard against mistakes; they are not a security boundary. Hook behaviour is pinned by `.claude/scripts/test-hooks.sh`: change a hook and its cases together.
 
 ## Git and CI

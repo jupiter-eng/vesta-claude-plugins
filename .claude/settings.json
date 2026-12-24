@@ -3,6 +3,7 @@
   "permissions": {
     "allow": [
       "Bash(.claude/scripts/*)",
+      "Bash(git config core.hooksPath .githooks)",
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",

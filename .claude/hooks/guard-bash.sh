@@ -29,7 +29,7 @@ if grep -qE '\.(pem|key|p12)([[:space:]"'\'';|&)]|$)|id_(rsa|ed25519)' <<< "$cmd
   block "the command touches a private key or certificate file."
 fi
 
-skip_msg="do not skip git hooks (--no-verify / SKIP_HOOKS / SKIP_LINT). Fix the cause of the failure, or ask the user whether to skip."
+skip_msg="do not skip git hooks (--no-verify / SKIP_HOOKS / SKIP_LINT / core.hooksPath). Fix the cause of the failure, or ask the user whether to skip."
 force_msg="force pushes are not allowed. Ask the user to rewrite history by hand if it is really needed."
 if grep -qE '\bSKIP_(HOOKS|LINT)=' <<< "$cmd"; then
   block "$skip_msg"
@@ -51,8 +51,15 @@ switched=0  # 1 once an earlier part of the command changes the branch or its up
 
 # check_push <dir> <args after "push">: block a push that lands on a protected branch.
 check_push() {
-  local d=$1 remote="" refs=() skip=0 x k current upstream ref dst
+  local d=$1 remote="" refs=() skip=0 x k current upstream ref dst root
   shift
+  # The pre-push checks run only when core.hooksPath points at .githooks, which a new clone does not have
+  root=$(git -C "$d" rev-parse --show-toplevel 2>/dev/null)
+  if [[ -n "$root" && -f "$root/.githooks/pre-push" ]]; then
+    x=$(git -C "$d" config core.hooksPath 2>/dev/null)
+    [[ "$x" == .githooks || "$x" == "$root/.githooks" ]] ||
+      block "the pre-push checks are not enabled in this clone. Run: git config core.hooksPath .githooks   then push again in a separate command."
+  fi
   for x in "$@"; do
     if ((skip)); then skip=0 && continue; fi
     case "$x" in
@@ -158,6 +165,7 @@ check_segment() {
         gdir="$t"
         i=$((i + 2)) ;;
       -c)
+        [[ "${w[i + 1]:-}" =~ ^core\.[hH][oO][oO][kK][sS][pP][aA][tT][hH] ]] && block "$skip_msg"
         [[ "${w[i + 1]:-}" =~ ^(push|remote|branch)\. ]] && block "overriding push / remote / branch configuration on the command line can redirect a push; push an explicit branch name without -c."
         i=$((i + 2)) ;;
       --git-dir | --work-tree | --namespace | --config-env) i=$((i + 2)) ;;
@@ -167,6 +175,10 @@ check_segment() {
   case "${w[i]:-}" in
     push) check_push "$gdir" "${w[@]:i+1}" ;;
     commit) check_commit "${w[@]:i+1}" ;;
+    config) # core.hooksPath may only be read, or set to .githooks
+      x=" ${w[*]:i+1} "
+      if grep -qiE ' core\.hookspath ' <<< "$x" && ! grep -qiE ' core\.hookspath (\.githooks )?$' <<< "$x"; then block "$skip_msg"; fi
+      grep -qiE ' (--unset|--unset-all|unset) .*core\.hookspath' <<< "$x" && block "$skip_msg" ;;
     checkout | switch) switched=1 ;;
     branch)
       for x in "${w[@]:i+1}"; do

@@ -86,6 +86,18 @@ expect BLOCK "$feat" 'git commit --no-verify -m wip'
 expect BLOCK "$feat" 'git commit -n -m wip'
 expect BLOCK "$feat" 'git commit -anm wip'
 expect BLOCK "$feat" 'SKIP_HOOKS=1 git commit -m wip'
+# --- .githooks/pre-push has to be enabled before a push
+hk="$tmp/hk"
+git clone -q "$tmp/remote.git" "$hk" && git -C "$hk" switch -q -c feat/z && mkdir "$hk/.githooks" && : > "$hk/.githooks/pre-push"
+expect BLOCK "$hk" 'git push -u origin feat/z'
+expect BLOCK "$hk" 'git push'
+expect allow "$hk" 'git config core.hooksPath .githooks'
+expect allow "$hk" 'git config core.hooksPath'
+expect BLOCK "$hk" 'git config core.hooksPath /dev/null'
+git -C "$hk" config core.hooksPath .githooks
+expect allow "$hk" 'git push -u origin feat/z'
+expect BLOCK "$hk" 'git config --unset core.hooksPath'
+expect BLOCK "$hk" 'git -c core.hooksPath=/dev/null push origin feat/z'
 # --- credential files
 expect BLOCK "$feat" 'cat .env'
 expect BLOCK "$feat" 'cat conf/server.key'

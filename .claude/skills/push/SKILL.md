@@ -9,21 +9,18 @@ allowed-tools: Read, Grep, Glob, Bash(git status *), Bash(git diff *), Bash(git 
 
 # Push the current branch
 
-Run the steps in order. Any step that fails stops the skill **before** `git push`: report what failed with its output and wait for the user. Never skip a check, force-push, or push to `main`: they are reached through PRs.
+Run the steps in order. Any step that fails stops the skill **before** `git push`: report what failed with its output and wait for the user. Never skip a check (`SKIP_*`, `--no-verify`), force-push, or push to `main`: they are reached through PRs.
 
 ## Preconditions
 
 - `git rev-parse --abbrev-ref HEAD` is a feature branch, not one of the branches above and not `HEAD` (detached).
+- `git config core.hooksPath` is `.githooks`; if not, run `git config core.hooksPath .githooks`. The guard hook blocks pushes without it.
 - `git status --porcelain` is empty. If not, list the changes and ask the user to commit or discard them; do not commit them yourself.
 - `git fetch origin main`, then `git log --oneline origin/main..HEAD` is not empty; otherwise there is nothing to push.
 
-## Deterministic checks
-
-`.claude/scripts/verify.sh`.
-
 ## Push
 
-`git push -u origin <branch>` with the branch name written out (the guard hook blocks bare pushes it cannot resolve).
+`git push -u origin <branch>` with the branch name written out (the guard hook blocks bare pushes it cannot resolve). The pre-push hook runs `.claude/scripts/verify.sh`; if it fails, report the output and stop. Do not retry with a skip.
 
 ## Report
 
